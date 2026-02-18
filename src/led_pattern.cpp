@@ -33,31 +33,36 @@ static const LedStep steps_double_blink[] = {
 };
 
 static const LedPatternDef patterns[] = {
-    [LED_PATTERN_OFF]          = {steps_off, 1},
-    [LED_PATTERN_ON]           = {steps_on, 1},
-    [LED_PATTERN_BLINK_SLOW]   = {steps_blink_slow, 2},
-    [LED_PATTERN_BLINK_FAST]   = {steps_blink_fast, 2},
+    [LED_PATTERN_OFF] = {steps_off, 1},
+    [LED_PATTERN_ON] = {steps_on, 1},
+    [LED_PATTERN_BLINK_SLOW] = {steps_blink_slow, 2},
+    [LED_PATTERN_BLINK_FAST] = {steps_blink_fast, 2},
     [LED_PATTERN_DOUBLE_BLINK] = {steps_double_blink, 4},
 };
 
 static LedState leds[LED_COUNT];
 static LedPattern prev_pattern[LED_COUNT];
 
-static void resetStep(uint8_t i) {
+static void resetStep(uint8_t i)
+{
     leds[i].step_index = 0;
     leds[i].step_start_ms = millis();
     const LedPatternDef *def = &patterns[leds[i].current_pattern];
     digitalWrite(leds[i].pin, def->steps[0].state);
 }
 
-static void ledPatternTask(void *) {
-    for (;;) {
+static void ledPatternTask(void *)
+{
+    for (;;)
+    {
         uint32_t now = millis();
-        for (uint8_t i = 0; i < LED_COUNT; i++) {
+        for (uint8_t i = 0; i < LED_COUNT; i++)
+        {
             LedPattern pat = leds[i].current_pattern;
 
             // パターンが変わったらステップをリセット
-            if (pat != prev_pattern[i]) {
+            if (pat != prev_pattern[i])
+            {
                 prev_pattern[i] = pat;
                 resetStep(i);
                 continue;
@@ -66,7 +71,8 @@ static void ledPatternTask(void *) {
             const LedPatternDef *def = &patterns[pat];
             const LedStep *step = &def->steps[leds[i].step_index];
 
-            if (now - leds[i].step_start_ms >= step->duration_ms) {
+            if (now - leds[i].step_start_ms >= step->duration_ms)
+            {
                 leds[i].step_index = (leds[i].step_index + 1) % def->step_count;
                 leds[i].step_start_ms = now;
                 digitalWrite(leds[i].pin, def->steps[leds[i].step_index].state);
@@ -76,11 +82,13 @@ static void ledPatternTask(void *) {
     }
 }
 
-void ledPatternInit() {
+void ledPatternInit()
+{
     leds[0].pin = LED_1_PIN;
     leds[1].pin = LED_2_PIN;
 
-    for (uint8_t i = 0; i < LED_COUNT; i++) {
+    for (uint8_t i = 0; i < LED_COUNT; i++)
+    {
         pinMode(leds[i].pin, OUTPUT);
         leds[i].current_pattern = LED_PATTERN_OFF;
         prev_pattern[i] = LED_PATTERN_OFF;
@@ -96,12 +104,14 @@ void ledPatternInit() {
         NULL,
         1,
         NULL,
-        0  // Core 0
+        0 // Core 0
     );
 }
 
-void ledPatternSet(uint8_t led_id, LedPattern pattern) {
-    if (led_id < LED_COUNT) {
+void ledPatternSet(uint8_t led_id, LedPattern pattern)
+{
+    if (led_id < LED_COUNT)
+    {
         leds[led_id].current_pattern = pattern;
     }
 }

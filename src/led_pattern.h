@@ -2,7 +2,8 @@
 
 #include <Arduino.h>
 
-enum LedPattern : uint8_t {
+enum LedPattern : uint8_t
+{
     LED_PATTERN_OFF,
     LED_PATTERN_ON,
     LED_PATTERN_BLINK_SLOW,
@@ -10,17 +11,20 @@ enum LedPattern : uint8_t {
     LED_PATTERN_DOUBLE_BLINK,
 };
 
-struct LedStep {
+struct LedStep
+{
     uint8_t state;
     uint16_t duration_ms;
 };
 
-struct LedPatternDef {
+struct LedPatternDef
+{
     const LedStep *steps;
     uint8_t step_count;
 };
 
-struct LedState {
+struct LedState
+{
     uint8_t pin;
     volatile LedPattern current_pattern;
     uint8_t step_index;
