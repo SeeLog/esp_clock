@@ -97,15 +97,13 @@ void ledPatternInit()
         digitalWrite(leds[i].pin, LOW);
     }
 
-    xTaskCreatePinnedToCore(
+    xTaskCreate(
         ledPatternTask,
         "led_pattern",
         2048,
         NULL,
         1,
-        NULL,
-        0 // Core 0
-    );
+        NULL);
 }
 
 void ledPatternSet(uint8_t led_id, LedPattern pattern)
