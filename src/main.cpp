@@ -2,9 +2,8 @@
 #include <WiFi.h>
 #include <time.h>
 #include "led_pattern.h"
-
-#define BUTTON_1_PIN 26
-#define BUTTON_2_PIN 19
+#include "wifi_monitor.h"
+#include "app_mode.h"
 
 const char *ntpServer1 = "ntp.nict.jp";
 const char *ntpServer2 = "time.google.com";
@@ -20,7 +19,7 @@ void connectToWiFi()
   while (WiFi.status() != WL_CONNECTED)
   {
     Serial.println("Connecting to WiFi... SSID: " + String(WIFI_SSID));
-    vTaskDelay(pdMS_TO_TICKS(500));
+    vTaskDelay(pdMS_TO_TICKS(100));
   }
   ledPatternSet(0, LED_PATTERN_ON);
   Serial.println("Connected to WiFi!!\nSSID: " + WiFi.SSID() + "\nIP: " + WiFi.localIP().toString());
@@ -42,8 +41,8 @@ void setup()
 {
   Serial.begin(115200);
   ledPatternInit();
-  pinMode(BUTTON_1_PIN, INPUT_PULLUP);
-  pinMode(BUTTON_2_PIN, INPUT_PULLUP);
+  wifiMonitorInit();
+  appModeInit();
   Serial.println("Setup pins done. Connecting to WiFi...");
   connectToWiFi();
   configTime(gmtOffsetSec, daylightOffsetSec, ntpServer1, ntpServer2, ntpServer3);
@@ -52,13 +51,18 @@ void setup()
 
 void loop()
 {
-  if (WiFi.status() != WL_CONNECTED)
-  {
-    Serial.println("WiFi connection lost. Reconnecting...");
-    connectToWiFi();
-  }
+  appModeUpdate();
 
-  printLocalTime();
+  if (appModeGet() == APP_MODE_CLOCK)
+  {
+    if (WiFi.status() != WL_CONNECTED)
+    {
+      Serial.println("WiFi connection lost. Reconnecting...");
+      connectToWiFi();
+    }
+
+    printLocalTime();
+  }
 
   vTaskDelay(pdMS_TO_TICKS(100));
 }
