@@ -73,6 +73,7 @@ void setup()
   connectToWiFi();
   configTime(gmtOffsetSec, daylightOffsetSec, ntpServer1, ntpServer2, ntpServer3);
   weatherInit();
+  // displayIconTest(); // アイコン表示テストしたければコメントアウトを外す
   Serial.println("Start");
 }
 

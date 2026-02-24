@@ -191,16 +191,16 @@ uint8_t weatherConditionToIcon(WeatherCondition condition, bool isNight)
     case WEATHER_PARTLY:
         return isNight ? 64 : 65; // cloud / cloudy(sun+cloud)
     case WEATHER_CLOUDY:
-    case WEATHER_FOG:
         return 64; // cloud
     case WEATHER_DRIZZLE:
     case WEATHER_RAIN:
         return 67; // rain
+    case WEATHER_FOG:
     case WEATHER_SNOW:
     case WEATHER_THUNDER:
         return 0; // XBMビットマップで描画
     case WEATHER_UNKNOWN:
     default:
-        return 64; // cloud
+        return 0; // アイコン非表示
     }
 }
