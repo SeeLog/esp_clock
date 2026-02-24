@@ -74,50 +74,70 @@ void displayUpdate(struct tm *timeinfo, float indoor_temp, const WeatherData *we
 {
   char hmBuf[6];
   char secBuf[3];
-  char tempBuf[24];
-  char dateBuf[16];
+  char tempInBuf[20];
+  char tempOutBuf[20];
+  char dateBuf[8];
+  char dayBuf[4];
 
   static const char *dayNames[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 
   snprintf(hmBuf, sizeof(hmBuf), "%02d:%02d",
            timeinfo->tm_hour, timeinfo->tm_min);
   snprintf(secBuf, sizeof(secBuf), "%02d", timeinfo->tm_sec);
-  snprintf(dateBuf, sizeof(dateBuf), "%02d/%02d %s",
-           timeinfo->tm_mon + 1, timeinfo->tm_mday, dayNames[timeinfo->tm_wday]);
+  snprintf(dateBuf, sizeof(dateBuf), "%02d/%02d",
+           timeinfo->tm_mon + 1, timeinfo->tm_mday);
+  snprintf(dayBuf, sizeof(dayBuf), "%s", dayNames[timeinfo->tm_wday]);
 
+  snprintf(tempInBuf, sizeof(tempInBuf), "へや:%.1f", indoor_temp);
   if (weather && weather->valid)
   {
-    snprintf(tempBuf, sizeof(tempBuf), "In:%.1f Out:%.1f",
-             indoor_temp, weather->outdoor_temp);
+    snprintf(tempOutBuf, sizeof(tempOutBuf), "そと:%.1f", weather->outdoor_temp);
   }
   else
   {
-    snprintf(tempBuf, sizeof(tempBuf), "In:%.1f Out:--.-", indoor_temp);
+    snprintf(tempOutBuf, sizeof(tempOutBuf), "そと:--.-");
   }
 
   u8g2.firstPage();
   do
   {
-    // 時刻 "HH:MM" + "SS" をセンタリング
+    // 日付（左上）
+    u8g2.setFont(u8g2_font_6x12_tr);
+    u8g2.drawStr(0, 11, dateBuf);
+
+    // 曜日（日付の下、センタリング）
+    int16_t dateWidth = u8g2.getStrWidth(dateBuf);
+    int16_t dayWidth = u8g2.getStrWidth(dayBuf);
+    int16_t dayX = (dateWidth - dayWidth) / 2;
+    u8g2.drawStr(dayX, 23, dayBuf);
+
+    // 天気アイコンの有無を先に判定
+    bool showIcon = weather && weather->valid;
+
+    // 時刻 "HH:MM" + "SS" を固定幅基準でセンタリング
     u8g2.setFont(u8g2_font_logisoso20_tr);
+    int16_t hmRefWidth = u8g2.getStrWidth("88:88"); // 最大幅基準
     int16_t hmWidth = u8g2.getStrWidth(hmBuf);
     u8g2.setFont(u8g2_font_6x12_tr);
-    int16_t secWidth = u8g2.getStrWidth(secBuf);
+    int16_t secRefWidth = u8g2.getStrWidth("00");
 
     int16_t gap = 2;
-    int16_t timeWidth = hmWidth + gap + secWidth;
-    int16_t startX = (128 - timeWidth) / 2;
+    int16_t timeRefWidth = hmRefWidth + gap + secRefWidth;
+    // 日付エリア(左)とアイコンエリア(右)を避けて中央配置
+    int16_t leftMargin = dateWidth + 4;
+    int16_t rightMargin = showIcon ? 22 : 0;
+    int16_t startX = leftMargin + (128 - leftMargin - rightMargin - timeRefWidth) / 2;
 
-    // "HH:MM" を描画（baseline=24）
+    // "HH:MM" を固定枠内で中央寄せ描画（baseline=24）
     u8g2.setFont(u8g2_font_logisoso20_tr);
-    u8g2.drawStr(startX, 24, hmBuf);
+    int16_t hmOffset = (hmRefWidth - hmWidth) / 2;
+    u8g2.drawStr(startX + hmOffset, 24, hmBuf);
 
-    // "SS" を描画（baseline=24に合わせる）
+    // "SS" を固定位置に描画（baseline=24に合わせる）
     u8g2.setFont(u8g2_font_6x12_tr);
-    u8g2.drawStr(startX + hmWidth + gap, 24, secBuf);
+    u8g2.drawStr(startX + hmRefWidth + gap, 24, secBuf);
 
     // 天気アイコン（右寄せ）
-    bool showIcon = weather && weather->valid;
     if (showIcon)
     {
       bool isNight = timeinfo->tm_hour < 6 || timeinfo->tm_hour >= 18;
@@ -152,14 +172,22 @@ void displayUpdate(struct tm *timeinfo, float indoor_temp, const WeatherData *we
     // 区切り線
     u8g2.drawHLine(0, 28, 128);
 
-    // 温度行
-    u8g2.setFont(u8g2_font_6x12_tr);
-    int16_t tempWidth = u8g2.getStrWidth(tempBuf);
-    u8g2.drawStr((128 - tempWidth) / 2, 44, tempBuf);
+    // 温度行（日本語ラベル、2行表示、°Cは手描き）
+    u8g2.setFont(u8g2_font_unifont_t_japanese1);
+    int16_t cWidth = u8g2.getUTF8Width("C");
+    int16_t unitWidth = 6 + cWidth; // 度記号(丸)+間隔+C
 
-    // 日付行
-    int16_t dateWidth = u8g2.getStrWidth(dateBuf);
-    u8g2.drawStr((128 - dateWidth) / 2, 58, dateBuf);
+    int16_t inWidth = u8g2.getUTF8Width(tempInBuf);
+    int16_t inX = (128 - (inWidth + unitWidth)) / 2;
+    u8g2.drawUTF8(inX, 44, tempInBuf);
+    u8g2.drawCircle(inX + inWidth + 3, 44 - 11, 1, U8G2_DRAW_ALL);
+    u8g2.drawUTF8(inX + inWidth + 6, 44, "C");
+
+    int16_t outWidth = u8g2.getUTF8Width(tempOutBuf);
+    int16_t outX = (128 - (outWidth + unitWidth)) / 2;
+    u8g2.drawUTF8(outX, 60, tempOutBuf);
+    u8g2.drawCircle(outX + outWidth + 3, 60 - 11, 1, U8G2_DRAW_ALL);
+    u8g2.drawUTF8(outX + outWidth + 6, 60, "C");
   } while (u8g2.nextPage());
 }
 

@@ -94,7 +94,13 @@ void loop()
   struct tm timeinfo;
   if (getLocalTime(&timeinfo))
   {
-    displayUpdate(&timeinfo, lastTemp, weatherGetData());
+    // 前回と秒が変わった時だけ描画（秒境界に同期）
+    static int lastSec = -1;
+    if (timeinfo.tm_sec != lastSec)
+    {
+      lastSec = timeinfo.tm_sec;
+      displayUpdate(&timeinfo, lastTemp, weatherGetData());
+    }
   }
 
   if (appModeGet() == APP_MODE_CLOCK)
@@ -109,5 +115,5 @@ void loop()
     printLocalTime();
   }
 
-  vTaskDelay(pdMS_TO_TICKS(500));
+  vTaskDelay(pdMS_TO_TICKS(100));
 }
