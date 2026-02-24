@@ -1,9 +1,17 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <time.h>
+#include <Wire.h>
 #include "led_pattern.h"
 #include "wifi_monitor.h"
 #include "app_mode.h"
+#include "display.h"
+#include "weather.h"
+
+#define I2C_ADD_JP 0x48
+#define I2C_SDA_PIN 21
+#define I2C_SCL_PIN 22
+#define TEMP_OFFSET -4.0
 
 const char *ntpServer1 = "ntp.nict.jp";
 const char *ntpServer2 = "time.google.com";
@@ -37,24 +45,60 @@ void printLocalTime()
   Serial.println(&timeinfo, "%Y-%m-%d %H:%M:%S");
 }
 
+float get_temperature()
+{
+  Wire.beginTransmission(I2C_ADD_JP);
+  Wire.write(0);
+  Wire.endTransmission();
+
+  Wire.requestFrom(I2C_ADD_JP, 2);
+  uint8_t msb = Wire.read();
+  uint8_t lsb = Wire.read();
+  int16_t raw = (msb << 8) | lsb;
+
+  return (raw >> 4) * 0.0625 + TEMP_OFFSET;
+}
+
 void setup()
 {
   Serial.begin(115200);
+  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
   ledPatternInit();
   wifiMonitorInit();
   appModeInit();
+  displayInit();
+  float temp = get_temperature();
+  Serial.println("Initial temperature: " + String(temp) + " °C");
   Serial.println("Setup pins done. Connecting to WiFi...");
   connectToWiFi();
   configTime(gmtOffsetSec, daylightOffsetSec, ntpServer1, ntpServer2, ntpServer3);
+  weatherInit();
   Serial.println("Start");
 }
+
+unsigned long lastTempReadMs = 0;
+float lastTemp = 0;
 
 void loop()
 {
   appModeUpdate();
+  unsigned long now = millis();
+  if (now - lastTempReadMs >= 1000)
+  {
+    lastTempReadMs = now;
+    lastTemp = get_temperature();
+  }
+  Serial.println("Temperature: " + String(lastTemp) + " °C");
+
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo))
+  {
+    displayUpdate(&timeinfo, lastTemp, weatherGetData());
+  }
 
   if (appModeGet() == APP_MODE_CLOCK)
   {
+    weatherUpdate();
     if (WiFi.status() != WL_CONNECTED)
     {
       Serial.println("WiFi connection lost. Reconnecting...");
@@ -64,5 +108,5 @@ void loop()
     printLocalTime();
   }
 
-  vTaskDelay(pdMS_TO_TICKS(100));
+  vTaskDelay(pdMS_TO_TICKS(500));
 }
