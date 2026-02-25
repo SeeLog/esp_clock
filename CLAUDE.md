@@ -51,4 +51,6 @@ WIFI_PASSWORD=your_password
 
 ### ピン割り当て
 - LED: GPIO 32（LED_1）, GPIO 25（LED_2）
-- ボタン: GPIO 26（BUTTON_1）, GPIO 19（BUTTON_2）— 現在未使用
+- ボタン: GPIO 26（BUTTON_1）, GPIO 19（BUTTON_2）
+- SCA: GPIO 21
+- SCL: GPIO 22
