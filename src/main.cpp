@@ -22,6 +22,7 @@ const int daylightOffsetSec = 0;
 void connectToWiFi()
 {
   Serial.println("Connecting to WiFi...");
+  displayBootStatus("WiFi接続中...", WIFI_SSID);
   ledPatternSet(0, LED_PATTERN_BLINK_FAST);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   while (WiFi.status() != WL_CONNECTED)
@@ -30,7 +31,9 @@ void connectToWiFi()
     vTaskDelay(pdMS_TO_TICKS(100));
   }
   ledPatternSet(0, LED_PATTERN_ON);
+  displayBootStatus("WiFi接続OK!", WiFi.localIP().toString().c_str());
   Serial.println("Connected to WiFi!!\nSSID: " + WiFi.SSID() + "\nIP: " + WiFi.localIP().toString());
+  vTaskDelay(pdMS_TO_TICKS(500));
 }
 
 void printLocalTime()
@@ -67,12 +70,47 @@ void setup()
   wifiMonitorInit();
   appModeInit();
   displayInit();
+  displayBootStatus("起動中...");
   float temp = get_temperature();
   Serial.println("Initial temperature: " + String(temp) + " °C");
   Serial.println("Setup pins done. Connecting to WiFi...");
   connectToWiFi();
+
+  // NTP同期開始（バックグラウンドで動く）
   configTime(gmtOffsetSec, daylightOffsetSec, ntpServer1, ntpServer2, ntpServer3);
+
+  // NTP同期待ちの間に天気取得を並行実行
+  displayBootStatus("天気取得中...");
   weatherInit();
+  const WeatherData *wd = weatherGetData();
+  if (wd && wd->valid)
+  {
+    char weatherBuf[32];
+    snprintf(weatherBuf, sizeof(weatherBuf), "%.1f°C %s", wd->outdoor_temp, weatherConditionToStr(wd->condition));
+    displayBootStatus("天気取得OK!", weatherBuf);
+  }
+  else
+  {
+    displayBootStatus("天気取得失敗");
+  }
+  vTaskDelay(pdMS_TO_TICKS(500));
+
+  // 天気取得中にNTP同期が完了しているか確認
+  displayBootStatus("時刻同期中...");
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo, 5000))
+  {
+    char timeBuf[20];
+    strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M", &timeinfo);
+    displayBootStatus("時刻同期OK!", timeBuf);
+  }
+  else
+  {
+    displayBootStatus("時刻同期失敗");
+  }
+  vTaskDelay(pdMS_TO_TICKS(500));
+
+  // displayDayOfWeekTest(); // 曜日表示テスト
   // displayIconTest(); // アイコン表示テストしたければコメントアウトを外す
   Serial.println("Start");
 }

@@ -70,6 +70,23 @@ void displayInit()
   u8g2.begin();
 }
 
+void displayBootStatus(const char *line1, const char *line2)
+{
+  u8g2.firstPage();
+  do
+  {
+    u8g2.setFont(u8g2_font_unifont_t_japanese1);
+    int16_t y = line2 ? 24 : 32;
+    int16_t w1 = u8g2.getUTF8Width(line1);
+    u8g2.drawUTF8((128 - w1) / 2, y, line1);
+    if (line2)
+    {
+      int16_t w2 = u8g2.getUTF8Width(line2);
+      u8g2.drawUTF8((128 - w2) / 2, y + 20, line2);
+    }
+  } while (u8g2.nextPage());
+}
+
 void displayUpdate(struct tm *timeinfo, float indoor_temp, const WeatherData *weather)
 {
   char hmBuf[6];
@@ -77,9 +94,9 @@ void displayUpdate(struct tm *timeinfo, float indoor_temp, const WeatherData *we
   char tempInBuf[20];
   char tempOutBuf[20];
   char dateBuf[8];
-  char dayBuf[4];
+  char dayBuf[10];
 
-  static const char *dayNames[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *dayNames[] = {"(日)", "(月)", "(火)", "(水)", "(木)", "(金)", "(土)"};
 
   snprintf(hmBuf, sizeof(hmBuf), "%02d:%02d",
            timeinfo->tm_hour, timeinfo->tm_min);
@@ -101,51 +118,58 @@ void displayUpdate(struct tm *timeinfo, float indoor_temp, const WeatherData *we
   u8g2.firstPage();
   do
   {
-    // 日付（左上）
-    u8g2.setFont(u8g2_font_6x12_tr);
-    u8g2.drawStr(0, 11, dateBuf);
-
-    // 曜日（日付の下、センタリング）
+    // --- 日付（左上、unifontで大きく） ---
+    u8g2.setFont(u8g2_font_unifont_t_japanese1);
+    u8g2.drawStr(0, 14, dateBuf);
     int16_t dateWidth = u8g2.getStrWidth(dateBuf);
-    int16_t dayWidth = u8g2.getStrWidth(dayBuf);
+
+    // --- 曜日（日付の下、b12で元のサイズ） ---
+    u8g2.setFont(u8g2_font_b12_t_japanese1);
+    int16_t dayWidth = u8g2.getUTF8Width(dayBuf);
     int16_t dayX = (dateWidth - dayWidth) / 2;
-    u8g2.drawStr(dayX, 23, dayBuf);
+    u8g2.drawUTF8(dayX, 25, dayBuf);
 
-    // 天気アイコンの有無を先に判定
-    bool showIcon = weather && weather->valid;
-
-    // 時刻 "HH:MM" + "SS" を固定幅基準でセンタリング
-    u8g2.setFont(u8g2_font_logisoso20_tr);
-    int16_t hmRefWidth = u8g2.getStrWidth("88:88"); // 最大幅基準
+    // --- 時刻 HH:MM (logisoso24) + SS (7x14) ---
+    u8g2.setFont(u8g2_font_logisoso24_tn);
+    int16_t hmRefWidth = u8g2.getStrWidth("88:88");
     int16_t hmWidth = u8g2.getStrWidth(hmBuf);
-    u8g2.setFont(u8g2_font_6x12_tr);
+    u8g2.setFont(u8g2_font_7x14_tn);
     int16_t secRefWidth = u8g2.getStrWidth("00");
 
     int16_t gap = 2;
     int16_t timeRefWidth = hmRefWidth + gap + secRefWidth;
-    // 日付エリア(左)とアイコンエリア(右)を避けて中央配置
     int16_t leftMargin = dateWidth + 4;
-    int16_t rightMargin = showIcon ? 22 : 0;
-    int16_t startX = leftMargin + (128 - leftMargin - rightMargin - timeRefWidth) / 2;
+    int16_t startX = leftMargin + (128 - leftMargin - timeRefWidth) / 2;
+    // 右端からはみ出す場合は右寄せにクランプ
+    if (startX + timeRefWidth > 128)
+      startX = 128 - timeRefWidth;
 
-    // "HH:MM" を固定枠内で中央寄せ描画（baseline=24）
-    u8g2.setFont(u8g2_font_logisoso20_tr);
+    u8g2.setFont(u8g2_font_logisoso24_tn);
     int16_t hmOffset = (hmRefWidth - hmWidth) / 2;
-    u8g2.drawStr(startX + hmOffset, 24, hmBuf);
+    u8g2.drawStr(startX + hmOffset, 28, hmBuf);
 
-    // "SS" を固定位置に描画（baseline=24に合わせる）
-    u8g2.setFont(u8g2_font_6x12_tr);
-    u8g2.drawStr(startX + hmRefWidth + gap, 24, secBuf);
+    u8g2.setFont(u8g2_font_7x14_tn);
+    u8g2.drawStr(startX + hmRefWidth + gap, 28, secBuf);
 
-    // 天気アイコン（右寄せ）
-    if (showIcon)
+    // --- 区切り線 ---
+    u8g2.drawHLine(0, 32, 128);
+
+    // --- 下段レイアウト計算 ---
+    int16_t bottomTop = 33;                    // 区切り線の1px下
+    int16_t bottomH = 64 - bottomTop;          // 31px
+    int16_t tempAreaLeft = startX;             // 時刻の左端に合わせる
+    int16_t iconX = (startX - 16) / 2;        // 残った左側スペースの中央
+    int16_t iconY = bottomTop + (bottomH - 16) / 2;
+
+    if (weather && weather->valid)
     {
+      // 天気アイコンを左寄せ正方形(31x31)の中央に配置
       bool isNight = timeinfo->tm_hour < 6 || timeinfo->tm_hour >= 18;
       uint8_t iconCode = weatherConditionToIcon(weather->condition, isNight);
       if (iconCode > 0)
       {
         u8g2.setFont(u8g2_font_open_iconic_weather_2x_t);
-        u8g2.drawGlyph(128 - 16, 24, iconCode);
+        u8g2.drawGlyph(iconX, iconY + 16, iconCode);
       }
       else
       {
@@ -165,29 +189,29 @@ void displayUpdate(struct tm *timeinfo, float indoor_temp, const WeatherData *we
           break;
         }
         if (bmp)
-          u8g2.drawXBM(128 - 16, 24 - 16, 16, 16, bmp);
+          u8g2.drawXBM(iconX, iconY, 16, 16, bmp);
       }
     }
+    else
+    {
+      // 天気未取得: 「?」を正方形の中央に表示
+      u8g2.setFont(u8g2_font_logisoso16_tr);
+      int16_t qW = u8g2.getStrWidth("?");
+      u8g2.drawStr((startX - qW) / 2, iconY + 16, "?");
+    }
 
-    // 区切り線
-    u8g2.drawHLine(0, 28, 128);
+    // --- 温度2行（左寄せ） ---
+    u8g2.setFont(u8g2_font_b12_t_japanese1);
 
-    // 温度行（日本語ラベル、2行表示、°Cは手描き）
-    u8g2.setFont(u8g2_font_unifont_t_japanese1);
-    int16_t cWidth = u8g2.getUTF8Width("C");
-    int16_t unitWidth = 6 + cWidth; // 度記号(丸)+間隔+C
-
+    u8g2.drawUTF8(tempAreaLeft, 46, tempInBuf);
     int16_t inWidth = u8g2.getUTF8Width(tempInBuf);
-    int16_t inX = (128 - (inWidth + unitWidth)) / 2;
-    u8g2.drawUTF8(inX, 44, tempInBuf);
-    u8g2.drawCircle(inX + inWidth + 3, 44 - 11, 1, U8G2_DRAW_ALL);
-    u8g2.drawUTF8(inX + inWidth + 6, 44, "C");
+    u8g2.drawCircle(tempAreaLeft + inWidth + 2, 46 - 9, 1, U8G2_DRAW_ALL);
+    u8g2.drawUTF8(tempAreaLeft + inWidth + 5, 46, "C");
 
+    u8g2.drawUTF8(tempAreaLeft, 60, tempOutBuf);
     int16_t outWidth = u8g2.getUTF8Width(tempOutBuf);
-    int16_t outX = (128 - (outWidth + unitWidth)) / 2;
-    u8g2.drawUTF8(outX, 60, tempOutBuf);
-    u8g2.drawCircle(outX + outWidth + 3, 60 - 11, 1, U8G2_DRAW_ALL);
-    u8g2.drawUTF8(outX + outWidth + 6, 60, "C");
+    u8g2.drawCircle(tempAreaLeft + outWidth + 2, 60 - 9, 1, U8G2_DRAW_ALL);
+    u8g2.drawUTF8(tempAreaLeft + outWidth + 5, 60, "C");
   } while (u8g2.nextPage());
 }
 
@@ -219,6 +243,31 @@ static void drawWeatherIcon(WeatherCondition condition, bool isNight)
     if (bmp)
       u8g2.drawXBM(56, 40 - 16, 16, 16, bmp);
   }
+}
+
+void displayDayOfWeekTest()
+{
+  static const char *dayNames[] = {"(日)", "(月)", "(火)", "(水)", "(木)", "(金)", "(土)"};
+  static const char *dayLabels[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+
+  // 全曜日を一画面にまとめて表示
+  u8g2.firstPage();
+  do
+  {
+    u8g2.setFont(u8g2_font_6x12_tr);
+    u8g2.drawStr(0, 10, "Day of Week Test");
+    u8g2.drawHLine(0, 12, 128);
+
+    u8g2.setFont(u8g2_font_b12_t_japanese1);
+    for (int i = 0; i < 7; i++)
+    {
+      int16_t x = (i % 4) * 32;
+      int16_t y = (i / 4) * 18 + 30;
+      u8g2.drawUTF8(x, y, dayNames[i]);
+    }
+  } while (u8g2.nextPage());
+
+  delay(5000);
 }
 
 void displayIconTest()
